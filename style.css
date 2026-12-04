@@ -203,3 +203,15 @@ body.ck:not(.land) #bot{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 .navrow{display:flex;gap:8px;flex-wrap:wrap}
 .navb{display:inline-block;padding:10px 14px;border-radius:12px;background:var(--pri);color:#1b1b1b;font-weight:700;text-decoration:none}
 .navb:hover{filter:brightness(.95)}
+
+/* Bruninho-motinha no hero: em movimento */
+.herolm{position:relative;width:250px;animation:none;filter:none}
+.bru-moto{display:block;width:100%;height:auto;position:relative;z-index:1;transform-origin:50% 92%;animation:bru-ride 1.1s ease-in-out infinite;filter:drop-shadow(0 14px 14px rgba(0,0,0,.3))}
+@keyframes bru-ride{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(2px,-5px) rotate(-.7deg)}50%{transform:translate(0,-2px) rotate(0)}75%{transform:translate(-2px,-5px) rotate(.7deg)}}
+.herolm .road{position:absolute;left:-6%;right:-6%;bottom:1%;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 26px,transparent 26px 56px);background-size:56px 4px;animation:bru-road .45s linear infinite;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+@keyframes bru-road{to{background-position-x:56px}}
+.herolm .sl{position:absolute;right:-14px;height:3px;border-radius:2px;background:rgba(255,255,255,.7);opacity:0;animation:bru-wind .8s linear infinite}
+.herolm .s1{top:34%;width:40px}.herolm .s2{top:50%;width:56px;animation-delay:.27s}.herolm .s3{top:66%;width:34px;animation-delay:.54s}
+@keyframes bru-wind{0%{transform:translateX(-18px);opacity:0}25%{opacity:.8}100%{transform:translateX(34px);opacity:0}}
+@media (max-width:700px){.herolm{width:170px}}
+@media (prefers-reduced-motion:reduce){.bru-moto,.herolm .road,.herolm .sl{animation:none}.herolm .sl{opacity:0}}
