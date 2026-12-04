@@ -215,3 +215,9 @@ body.ck:not(.land) #bot{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 @keyframes bru-wind{0%{transform:translateX(-18px);opacity:0}25%{opacity:.8}100%{transform:translateX(34px);opacity:0}}
 @media (max-width:700px){.herolm{width:170px}}
 @media (prefers-reduced-motion:reduce){.bru-moto,.herolm .road,.herolm .sl{animation:none}.herolm .sl{opacity:0}}
+
+/* Celular/tablet: Bruninho do polegar aparece ao lado da moto */
+@media (max-width:899px){
+.herochar{display:block;top:58px;bottom:auto;right:4px;height:182px;width:auto;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+}
+@media (min-width:701px) and (max-width:899px){.herochar{top:48px;height:250px}}
