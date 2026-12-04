@@ -597,7 +597,7 @@ function pixDone(){const p=pixP;if(!p)return;const m=document.getElementById("pi
 
 /* ===== MODO ONLINE: carteira e repasses reais (Supabase + Worker) =====
    Preencha CFG para ligar. Com CFG vazio o site segue no modo demonstração (localStorage). */
-const CFG={SUPABASE_URL:"https://eeqfxiojvszqpyjtcecq.supabase.co",ANON_KEY:"COLE_AQUI_A_PUBLISHABLE_KEY",WORKER:"https://cabentrega-api.cabentrega.workers.dev"};   // ANON_KEY = chave "anon" (pública). NUNCA coloque a service_role aqui.
+const CFG={SUPABASE_URL:"https://eeqfxiojvszqpyjtcecq.supabase.co",ANON_KEY:"sb_publishable_m7xccb2z5QfG87FK3SgR1g_tQh4Ud5p",WORKER:"https://cabentrega-api.cabentrega.workers.dev"};   // ANON_KEY = chave "anon" (pública). NUNCA coloque a service_role aqui.
 const ONLINE=()=>!!(CFG.SUPABASE_URL&&CFG.ANON_KEY&&CFG.WORKER);
 let SBS=null;try{SBS=JSON.parse(localStorage.getItem("ec_sb")||"null")}catch(e){}
 const sbH=t=>{const h={apikey:CFG.ANON_KEY,"content-type":"application/json"};if(t)h.authorization="Bearer "+t;return h};
