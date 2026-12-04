@@ -238,18 +238,18 @@ ${authMode=="reg"?`<label>Eu sou</label><select id="a_role" onchange="document.g
 <div id="catw" style="display:none"><label>Categoria da loja</label><select id="a_cat">${CATS.map(c=>`<option>${c}</option>`).join("")}</select></div><label>Bairro</label><select id="a_bairro" onchange="geoList()">${Object.keys(BA).map(b=>`<option>${b}</option>`).join("")}</select>
 <label>Rua</label><input id="a_via" list="dl_ruas" autocomplete="off" placeholder="Digite o nome da rua"><datalist id="dl_ruas">${ruasOpts("Centro")}</datalist>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>Número</label><input id="a_num" inputmode="numeric"></div><div><label>Quadra</label><input id="a_qd"></div><div><label>Lote</label><input id="a_lt"></div></div>
-<button type="button" class="sec" onclick="gpsReg()" style="width:100%">📍 Usar minha localização (GPS)</button><p class="mut" id="a_gps">Opcional, mas ajuda o entregador a chegar na porta.</p>`:""}
+<button type="button" class="sec" onclick="gpsReg()" style="width:100%">📍 Usar minha localização (GPS)</button><p class="mut" id="a_gps">Opcional, mas ajuda o entregador a chegar na porta.</p>${ONLINE()?`<label>CPF</label><input id="a_cpf" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="Somente números"><p class="mut">Necessário para pagar ou receber via Pix.</p>`:""}`:""}
 <label>E-mail</label><input id="a_email" type="email"><label>Senha</label><input id="a_senha" type="password">
 <button style="width:100%" onclick="${authMode=="login"?"login()":"register()"}">${authMode=="login"?"Entrar":"Cadastrar"}</button>
-${authMode=="login"?`<p style="text-align:center;margin:10px 0 0"><a href="#" onclick="resetSenha();return false" style="color:var(--pri2);font-weight:600">Esqueci minha senha</a></p>`:""}<p class="mut">Contas de teste (senha 123): cliente@demo.com · comercio@demo.com · entregador@demo.com · admin@demo.com</p></div>`}
+${authMode=="login"?`<p style="text-align:center;margin:10px 0 0"><a href="#" onclick="resetSenha();return false" style="color:var(--pri2);font-weight:600">Esqueci minha senha</a></p>`:""}${ONLINE()?"":`<p class="mut">Contas de teste (senha 123): cliente@demo.com · comercio@demo.com · entregador@demo.com · admin@demo.com</p>`}</div>`}
 const v=id=>document.getElementById(id).value.trim();
-function login(){const u=db.users.find(u=>u.email===v("a_email").toLowerCase()&&u.senha===v("a_senha"));if(!u)return alert("E-mail ou senha incorretos.");setMe(u)}
-function register(){const e=v("a_email").toLowerCase();if(!e||!v("a_senha")||!v("a_nome")||!v("a_via"))return alert("Preencha todos os campos, inclusive o endereço.");
+function loginLocal(){const u=db.users.find(u=>u.email===v("a_email").toLowerCase()&&u.senha===v("a_senha"));if(!u)return alert("E-mail ou senha incorretos.");setMe(u)}
+function registerLocal(){const e=v("a_email").toLowerCase();if(!e||!v("a_senha")||!v("a_nome")||!v("a_via"))return alert("Preencha todos os campos, inclusive o endereço.");
 if(!v("a_num")&&!(v("a_qd")&&v("a_lt")))return alert("Informe o número da casa ou a quadra e o lote.");
 if(db.users.some(u=>u.email===e))return alert("E-mail já cadastrado.");
 const u={id:uid(),role:v("a_role"),nome:v("a_nome"),email:e,senha:v("a_senha"),bairro:v("a_bairro"),saques:[]};{const via=v("a_via"),num=v("a_num"),qd=v("a_qd"),lt=v("a_lt");u.via=via;u.num=num;u.qd=qd;u.lt=lt;u.rua=via+(num?", "+num:"")+((qd||lt)?" (Qd "+(qd||"–")+" Lt "+(lt||"–")+")":"");if(regGps){u.lat=regGps.lat;u.lng=regGps.lng;u.gps=true;regGps=null}}if(u.role=="comercio"){u.cat=v("a_cat");u.emoji=EMO[u.cat];u.notas=[]}db.users.push(u);save();setMe(u)}
 function setMe(u){me=u.id;try{localStorage.setItem("ec_me",me)}catch(e){}tab={cliente:"empresas",comercio:"pedidos",entregador:"entregas",admin:"visao"}[u.role];render()}
-function logout(){me=null;view="landing";cart={mid:null,items:{}};try{localStorage.removeItem("ec_me")}catch(e){}render()}
+function logout(){if(typeof ONLINE=="function"&&ONLINE()){SBS=null;sbSave()}me=null;view="landing";cart={mid:null,items:{}};try{localStorage.removeItem("ec_me")}catch(e){}render()}
 
 /* Render */
 function tabs(list){return`<div class="tabs">${list.map(([k,n])=>`<button class="${tab==k?"on":"sec"}" onclick="tab='${k}';render()">${n}</button>`).join("")}</div>`}
@@ -490,7 +490,7 @@ function reorder(id){const o=db.orders.find(x=>x.id==id);if(!isOpen(U(o.mid)))re
 let lastAv=0;
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.start();o.stop(a.currentTime+.6)}catch(e){}}
 function chk(){const u=cur();if(u&&u.role=="entregador"&&u.online){const n=db.orders.filter(o=>o.status=="pronto"&&!o.eid).length;if(n>lastAv)beep();lastAv=n}}
-function resetSenha(){const e=(prompt("Digite seu e-mail cadastrado:")||"").trim().toLowerCase();if(!e)return;const u=db.users.find(x=>x.email==e);if(!u)return alert("Se o e-mail existir, você receberá as instruções. (simulação)");const s=prompt("Crie uma nova senha (mín. 3 caracteres):");if(s&&s.length>=3){u.senha=s;save();alert("Senha alterada! (Simulação: em produção enviaríamos um link por e-mail.)")}}
+function resetSenhaLocal(){const e=(prompt("Digite seu e-mail cadastrado:")||"").trim().toLowerCase();if(!e)return;const u=db.users.find(x=>x.email==e);if(!u)return alert("Se o e-mail existir, você receberá as instruções. (simulação)");const s=prompt("Crie uma nova senha (mín. 3 caracteres):");if(s&&s.length>=3){u.senha=s;save();alert("Senha alterada! (Simulação: em produção enviaríamos um link por e-mail.)")}}
 const DOCS={priv:["Política de Privacidade (modelo)","Coletamos nome, e-mail, endereço de entrega e dados de pedidos para operar o serviço, calcular taxas por distância, processar pagamentos e permitir o contato entre cliente, comércio e entregador. Os dados não são vendidos. Você pode pedir acesso, correção ou exclusão dos seus dados a qualquer momento, conforme a LGPD (Lei 13.709/2018). Usamos cookies necessários ao funcionamento do site e, com seu consentimento, para melhorar a experiência. Este texto é um modelo: antes de publicar, revise-o com um advogado e informe o contato do encarregado de dados (DPO)."],termos:["Termos de Uso (modelo)","O CabEntrega conecta clientes, comércios e entregadores de Cabeceiras (GO). Cada comércio é responsável pelos produtos, preços e prazos de preparo. O entregador atua como prestador autônomo, e a taxa de entrega é calculada pela distância. A venda de bebidas alcoólicas é proibida para menores de 18 anos. Pedidos podem ser cancelados pelo cliente enquanto a loja não os aceitar. Este texto é um modelo: antes de publicar, revise-o com um advogado."]};
 function showDoc(k){const d=DOCS[k],m=document.createElement("div");m.className="modal";m.onclick=e=>{if(e.target===m)m.remove()};m.innerHTML=`<div class="mbox"><h2>${d[0]}</h2><p>${d[1]}</p><button onclick="this.closest('.modal').remove()">Fechar</button></div>`;document.body.appendChild(m)}
 /* LANDING (visitante) */
@@ -602,7 +602,7 @@ const ONLINE=()=>!!(CFG.SUPABASE_URL&&CFG.ANON_KEY&&CFG.WORKER);
 let SBS=null;try{SBS=JSON.parse(localStorage.getItem("ec_sb")||"null")}catch(e){}
 const sbH=t=>{const h={apikey:CFG.ANON_KEY,"content-type":"application/json"};if(t)h.authorization="Bearer "+t;return h};
 const sbSave=()=>{try{SBS?localStorage.setItem("ec_sb",JSON.stringify(SBS)):localStorage.removeItem("ec_sb")}catch(e){}};
-function sbSess(d){SBS={token:d.access_token,refresh:d.refresh_token,uid:d.user.id,exp:Date.now()+d.expires_in*1000};sbSave()}
+function sbSess(d){SBS={token:d.access_token,refresh:d.refresh_token,uid:d.user.id,email:(d.user&&d.user.email)||"",exp:Date.now()+d.expires_in*1000};sbSave()}
 async function sbLogin(){const r=await fetch(CFG.SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:sbH(),body:JSON.stringify({email:v("sb_e"),password:document.getElementById("sb_s").value})});
   const d=await r.json().catch(()=>({}));if(!r.ok)return alert("Não foi possível entrar: "+(d.error_description||d.msg||"verifique e-mail e senha"));sbSess(d);loadCart()}
 function sbOut(){SBS=null;sbSave();loadCart()}
@@ -648,5 +648,68 @@ async function sacarOn(){const val=parseFloat(document.getElementById("sv").valu
   catch(e){alert("Sem conexão com o servidor.")}
   loadCart()}
 
-load();render();
+
+/* ===== CADASTRO E LOGIN ONLINE (Supabase Auth) ===== */
+function cpfOk(c){if(!/^\d{11}$/.test(c)||/^(\d)\1{10}$/.test(c))return false;let t=0;for(let i=0;i<9;i++)t+=c[i]*(10-i);let d=(t*10)%11%10;if(d!=c[9])return false;t=0;for(let i=0;i<10;i++)t+=c[i]*(11-i);d=(t*10)%11%10;return d==c[10]}
+const sbErr=d=>{const m=[d&&d.error_code,d&&d.msg,d&&d.error_description,d&&d.message].filter(Boolean).join(" ");
+  if(/invalid_credentials|Invalid login/i.test(m))return"E-mail ou senha incorretos.";
+  if(/email_not_confirmed/i.test(m))return"Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).";
+  if(/user_already_exists|already registered/i.test(m))return"Este e-mail já está cadastrado. Tente entrar.";
+  if(/weak_password|at least/i.test(m))return"Senha fraca: use pelo menos 6 caracteres.";
+  if(/rate.?limit/i.test(m))return"Muitas tentativas. Aguarde alguns minutos e tente de novo.";
+  if(/validation_failed|invalid.*email/i.test(m))return"E-mail inválido.";
+  return m||"tente novamente."};
+let authBusy=false;
+function perfilLocal(p,email){
+  const u={id:p.id,role:p.role,nome:p.nome,email:email||"",senha:"",bairro:p.bairro||"Centro",saques:[],verificado:!!p.verificado};
+  u.via=p.via||"";u.num=p.num||"";u.qd=p.qd||"";u.lt=p.lt||"";
+  u.rua=u.via+(u.num?", "+u.num:"")+((u.qd||u.lt)?" (Qd "+(u.qd||"–")+" Lt "+(u.lt||"–")+")":"");
+  if(p.lat!=null&&p.lng!=null){u.lat=p.lat;u.lng=p.lng;u.gps=true}
+  if(p.role=="comercio"){u.cat=p.cat||"Lanches";u.emoji=p.emoji||EMO[u.cat];u.notas=[];
+    ["abre","fecha","minimo","pausa"].forEach(k=>{if(p[k]!=null)u[k]=p[k]})}
+  return u}
+async function entrarOn(){
+  const t=await sbTok();if(!t)return alert("Sessão inválida. Entre novamente.");
+  let p;try{p=(await sbq("profiles?id=eq."+SBS.uid+"&select=*"))[0]}catch(e){return alert("Não foi possível carregar seu perfil: "+e.message)}
+  if(!p){SBS=null;sbSave();return alert("Perfil não encontrado. Fale com o suporte.")}
+  const u=perfilLocal(p,SBS.email),old=db.users.find(x=>x.id==u.id);
+  if(old){const k={notas:old.notas,saques:old.saques};Object.assign(old,u);if(k.notas)old.notas=k.notas;if(k.saques)old.saques=k.saques;save();setMe(old)}
+  else{db.users.push(u);save();setMe(u)}}
+async function loginOn(){
+  if(authBusy)return;
+  const e=v("a_email").toLowerCase(),s=document.getElementById("a_senha").value;
+  if(!e||!s)return alert("Informe e-mail e senha.");
+  authBusy=true;
+  try{const r=await fetch(CFG.SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:sbH(),body:JSON.stringify({email:e,password:s})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)return alert("Não foi possível entrar: "+sbErr(d));
+    sbSess(d);await entrarOn()}
+  catch(x){alert("Sem conexão com o servidor.")}
+  finally{authBusy=false}}
+async function registerOn(){
+  if(authBusy)return;
+  const e=v("a_email").toLowerCase(),s=document.getElementById("a_senha").value;
+  if(!e||!s||!v("a_nome")||!v("a_via"))return alert("Preencha todos os campos, inclusive o endereço.");
+  if(!v("a_num")&&!(v("a_qd")&&v("a_lt")))return alert("Informe o número da casa ou a quadra e o lote.");
+  if(s.length<6)return alert("A senha precisa ter pelo menos 6 caracteres.");
+  const cpf=v("a_cpf").replace(/\D/g,"");if(!cpfOk(cpf))return alert("CPF inválido. Confira os 11 números.");
+  const role=v("a_role"),meta={role,nome:v("a_nome"),bairro:v("a_bairro"),via:v("a_via"),num:v("a_num"),qd:v("a_qd"),lt:v("a_lt"),cpf};
+  if(role=="comercio"){meta.cat=v("a_cat");meta.emoji=EMO[meta.cat]}
+  if(regGps){meta.lat=regGps.lat;meta.lng=regGps.lng}
+  authBusy=true;
+  try{const r=await fetch(CFG.SUPABASE_URL+"/auth/v1/signup",{method:"POST",headers:sbH(),body:JSON.stringify({email:e,password:s,data:meta})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)return alert("Não foi possível cadastrar: "+sbErr(d));
+    regGps=null;
+    if(d.access_token){sbSess(d);await entrarOn()}
+    else{alert("Cadastro enviado! Confirme seu e-mail pelo link que enviamos (veja também o spam) e depois entre. Se não chegar nenhum e-mail, talvez este endereço já tenha conta: tente entrar.");authMode="login";render()}}
+  catch(x){alert("Sem conexão com o servidor.")}
+  finally{authBusy=false}}
+function login(){return ONLINE()?loginOn():loginLocal()}
+function register(){return ONLINE()?registerOn():registerLocal()}
+function resetSenha(){if(ONLINE())return alert("A recuperação de senha por e-mail será ativada em breve. Por enquanto, fale com o suporte do CabEntrega.");return resetSenhaLocal()}
+
+load();
+if(ONLINE()&&me&&!SBS){me=null;try{localStorage.removeItem("ec_me")}catch(e){}}
+render();
 setInterval(()=>{try{const n=localStorage.getItem("ec_db");if(n&&n!==JSON.stringify(db)){db=JSON.parse(n);fixB();if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()}chk()}catch(e){}},4000);
