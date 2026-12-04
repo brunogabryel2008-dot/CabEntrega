@@ -232,3 +232,8 @@ body.ck:not(.land) #bot{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 .hero2 .addr{position:relative;z-index:3}
 .herochar-m{display:block;position:absolute;right:-14px;bottom:-80px;height:200px;width:auto;z-index:1;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.3))}
 }
+
+/* Celular: Bruninho da motinha centralizado */
+@media (max-width:700px){
+.hrow .herolm{align-self:center;margin-left:auto;margin-right:auto}
+}
