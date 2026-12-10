@@ -249,7 +249,7 @@ if(!v("a_num")&&!(v("a_qd")&&v("a_lt")))return alert("Informe o número da casa 
 if(db.users.some(u=>u.email===e))return alert("E-mail já cadastrado.");
 const u={id:uid(),role:v("a_role"),nome:v("a_nome"),email:e,senha:v("a_senha"),bairro:v("a_bairro"),saques:[]};{const via=v("a_via"),num=v("a_num"),qd=v("a_qd"),lt=v("a_lt");u.via=via;u.num=num;u.qd=qd;u.lt=lt;u.rua=via+(num?", "+num:"")+((qd||lt)?" (Qd "+(qd||"–")+" Lt "+(lt||"–")+")":"");if(regGps){u.lat=regGps.lat;u.lng=regGps.lng;u.gps=true;regGps=null}}if(u.role=="comercio"){u.cat=v("a_cat");u.emoji=EMO[u.cat];u.notas=[]}db.users.push(u);save();setMe(u)}
 function setMe(u){me=u.id;try{localStorage.setItem("ec_me",me)}catch(e){}tab={cliente:"empresas",comercio:"pedidos",entregador:"entregas",admin:"visao"}[u.role];render()}
-function logout(){if(typeof ONLINE=="function"&&ONLINE()){SBS=null;sbSave()}me=null;view="landing";cart={mid:null,items:{}};try{localStorage.removeItem("ec_me")}catch(e){}render()}
+function logout(){if(typeof ONLINE=="function"&&ONLINE()){SBS=null;sbSave();setTimeout(syncLojas,50)}me=null;view="landing";cart={mid:null,items:{}};try{localStorage.removeItem("ec_me")}catch(e){}render()}
 
 /* Render */
 function tabs(list){return`<div class="tabs">${list.map(([k,n])=>`<button class="${tab==k?"on":"sec"}" onclick="tab='${k}';render()">${n}</button>`).join("")}</div>`}
@@ -286,7 +286,7 @@ ${pay=="pix"?`<p class="mut">Ao confirmar, mostramos o <b>QR Code Pix</b> de <b>
 ${pay=="cartao"?`<input placeholder="Número do cartão (não é salvo)" inputmode="numeric"><div class="row"><input placeholder="Validade" style="width:48%"><input placeholder="CVV" style="width:48%"></div>`:""}
 <label>Endereço de entrega</label><input value="${esc(u.rua)} – ${u.bairro}" readonly><p style="margin:0 0 10px">${precTag(u)} <button type="button" class="sec" onclick="marcarGPS()">📍 Marcar localização exata</button></p><label>Observações</label><input id="obs">${sub<mn?`<p class="mut">⚠️ Pedido mínimo de ${R(mn)}. Faltam ${R(mn-sub)}.</p>`:""}${m.cat=="Bebidas"?`<label class="chk"><input type="checkbox" id="idade"> Declaro ter 18 anos ou mais</label><br><br>`:""}
 <button class="ok" style="width:100%" ${sub<mn?"disabled":""} onclick="${pay=="pix"?"pixPay":"checkout"}(${sub},${t},${d},${F.frete},${F.desc})">${pay=="dinheiro"?"Confirmar pedido":pay=="pix"?"Gerar QR Code Pix":"Confirmar pagamento e pedir"}</button></div>`}
-function checkout(sub,t,d,fr,ds,tx,obs0){if(!isOpen(U(cart.mid)))return alert("A loja fechou. Tente mais tarde.");const ci=document.getElementById("idade");if(!tx&&ci&&!ci.checked)return alert("Confirme que você tem 18 anos ou mais para comprar bebidas.");const u=cur();const o={id:uid(),cid:u.id,mid:cart.mid,eid:null,itens:Object.keys(cart.items).filter(k=>LN(k)).map(k=>{const l=LN(k);return{k,n:l.nome,q:cart.items[k],p:l.p}}),sub,taxa:t,frete:fr,desc:ds,km:d,pay,pago:pay!="dinheiro",status:"novo",obs:obs0!==undefined?obs0:document.getElementById("obs").value,chat:[],t:Date.now()};if(tx)o.pixTx=tx;
+function checkout(sub,t,d,fr,ds,tx,obs0){if(ONLINE())return alert("Os pedidos online serão ativados em breve. Por enquanto você já pode ver as lojas e os cardápios.");if(!isOpen(U(cart.mid)))return alert("A loja fechou. Tente mais tarde.");const ci=document.getElementById("idade");if(!tx&&ci&&!ci.checked)return alert("Confirme que você tem 18 anos ou mais para comprar bebidas.");const u=cur();const o={id:uid(),cid:u.id,mid:cart.mid,eid:null,itens:Object.keys(cart.items).filter(k=>LN(k)).map(k=>{const l=LN(k);return{k,n:l.nome,q:cart.items[k],p:l.p}}),sub,taxa:t,frete:fr,desc:ds,km:d,pay,pago:pay!="dinheiro",status:"novo",obs:obs0!==undefined?obs0:document.getElementById("obs").value,chat:[],t:Date.now()};if(tx)o.pixTx=tx;
 db.orders.push(o);save();cart={mid:null,items:{}};cupom="";tab="pedidos";render();alert("Pedido enviado! "+(o.pixTx?"Pix informado. Ref. "+o.pixTx+".":o.pago?"Pagamento aprovado (simulação).":"Pague ao entregador."))}
 const ST={cancelado:"Cancelado ❌",novo:"Aguardando loja",preparando:"Em preparo",pronto:"Pronto – aguardando entregador",caminho:"Saiu para entrega 🛵",entregue:"Entregue ✅"};
 /* ===== REEMBOLSO (simulado; ver GATEWAY em refPagar) ===== */
@@ -322,8 +322,8 @@ carteira:()=>carteira(u),loja:()=>lojaView(u),valores}[tab]||(()=>""))()}
 function setSt(id,s){const o=db.orders.find(o=>o.id==id);o.status=s;if(s=="cancelado"&&o.pago&&!o.refund)o.refund={status:"aprovado",auto:1,motivo:"Pedido cancelado",valor:tot(o),forma:refForma(o),t:Date.now(),por:"sistema"};save();render()}
 function img(f,cb){if(!f)return cb("");const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,240/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.7))};i.onerror=()=>cb("");i.src=r.result};r.readAsDataURL(f)}
 function parseAdds(){return v("ad").split(",").map(s=>s.split(":")).filter(a=>a[0].trim()&&parseFloat(a[1])>=0).map(a=>({n:a[0].trim(),p:parseFloat(a[1])}))}
-function addItem(){const p=parseFloat(v("p"));if(!v("n")||!p)return alert("Informe nome e preço.");const adds=parseAdds(),cat=v("ic")||"Cardápio";img(document.getElementById("foto").files[0],f=>{db.menu.push({id:uid(),mid:me,nome:v("n"),desc:v("d"),preco:p,foto:f,cat,adds});save();render()})}
-function delItem(id){db.menu=db.menu.filter(i=>i.id!=id);save();render()}
+function addItemLocal(){const p=parseFloat(v("p"));if(!v("n")||!p)return alert("Informe nome e preço.");const adds=parseAdds(),cat=v("ic")||"Cardápio";img(document.getElementById("foto").files[0],f=>{db.menu.push({id:uid(),mid:me,nome:v("n"),desc:v("d"),preco:p,foto:f,cat,adds});save();render()})}
+function delItemLocal(id){db.menu=db.menu.filter(i=>i.id!=id);save();render()}
 
 /* CARTEIRA (comércio e entregador) */
 function ganhos(u){const l=db.orders.filter(o=>o.status=="entregue"&&(u.role=="comercio"?o.mid==u.id&&!isRef(o):o.eid==u.id&&!(isRef(o)&&REEMB.entregadorPerde)));
@@ -354,8 +354,8 @@ function aceitar(id){const o=db.orders.find(o=>o.id==id);o.eid=me;o.status="cami
 
 /* LOJA E ADMIN */
 function lojaView(u){return`${localCard(u)}<div class="card"><h3>Minha loja</h3><label>Categoria</label><select id="lc">${CATS.map(c=>`<option ${u.cat==c?"selected":""}>${c}</option>`).join("")}</select><div class="row"><div style="flex:1"><label>Abre às (h)</label><input id="lo" type="number" min="0" max="23" value="${u.abre??0}"></div><div style="flex:1"><label>Fecha às (h; 24 = meia-noite)</label><input id="lf" type="number" min="1" max="24" value="${u.fecha??24}"></div></div><label>Pedido mínimo (R$)</label><input id="lm" type="number" min="0" step="1" value="${u.minimo||0}"><label><input type="checkbox" id="lp" ${u.pausa?"checked":""} style="width:auto"> Pausar loja (não receber pedidos)</label><br><br><button onclick="saveLoja()">Salvar</button> <span class="tag">${isOpen(u)?"🟢 Aberta agora":"🔒 Fechada"}</span></div>`}
-function saveLoja(){const u=cur();u.cat=v("lc");u.emoji=EMO[u.cat]||"🏪";u.abre=+v("lo");u.fecha=+v("lf");u.minimo=parseFloat(v("lm"))||0;u.pausa=document.getElementById("lp").checked;save();render()}
-function togg(id){U(id).pausa=!U(id).pausa;save();render()}
+function saveLojaLocal(){const u=cur();u.cat=v("lc");u.emoji=EMO[u.cat]||"🏪";u.abre=+v("lo");u.fecha=+v("lf");u.minimo=parseFloat(v("lm"))||0;u.pausa=document.getElementById("lp").checked;save();render()}
+function toggLocal(id){U(id).pausa=!U(id).pausa;save();render()}
 function cupomAct(i){db.cupons[i].ativo=!db.cupons[i].ativo;save();render()}
 function addCupom(){const c=v("cc").toUpperCase();if(!c||db.cupons.some(x=>x.cod==c))return alert("Informe um código novo.");db.cupons.push({cod:c,tipo:v("ct"),val:parseFloat(v("cv"))||0,ativo:true});save();render()}
 function admin(u){const T=(h,rows)=>`<div class="card wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows}</table></div>`;
@@ -581,7 +581,7 @@ apply(best);fmt(best);
 const q=4,s=n+2*q;let d="";for(let b=0;b<n;b++)for(let a=0;a<n;a++)if(M[b][a])d+=`M${a+q} ${b+q}h1v1h-1z`;
 return`<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR Code Pix"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
 let pixP=null;
-function pixPay(sub,t,d,fr,ds){
+function pixPay(sub,t,d,fr,ds){if(ONLINE())return alert("Os pedidos online serão ativados em breve. Por enquanto você já pode ver as lojas e os cardápios.");
 if(!isOpen(U(cart.mid)))return alert("A loja fechou. Tente mais tarde.");
 const ci=document.getElementById("idade");if(ci&&!ci.checked)return alert("Confirme que você tem 18 anos ou mais para comprar bebidas.");
 const vt=Math.round((sub-ds+fr)*100)/100,tx=("CAB"+uid()+uid()).toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,25),code=pixPayload(vt,tx);
@@ -674,7 +674,10 @@ async function entrarOn(){
   if(!p){SBS=null;sbSave();return alert("Perfil não encontrado. Fale com o suporte.")}
   const u=perfilLocal(p,SBS.email),old=db.users.find(x=>x.id==u.id);
   if(old){const k={notas:old.notas,saques:old.saques};Object.assign(old,u);if(k.notas)old.notas=k.notas;if(k.saques)old.saques=k.saques;save();setMe(old)}
-  else{db.users.push(u);save();setMe(u)}}
+  else{db.users.push(u);save();setMe(u)}
+  syncLojas();
+  if(u.role=="comercio"&&!u.verificado)setTimeout(()=>alert("Sua loja foi cadastrada e está aguardando a verificação do CabEntrega. Quando for aprovada, ela passa a aparecer para os clientes."),400);
+  if(u.role=="entregador"&&!u.verificado)setTimeout(()=>alert("Seu cadastro de entregador está aguardando a verificação do CabEntrega."),400)}
 async function loginOn(){
   if(authBusy)return;
   const e=v("a_email").toLowerCase(),s=document.getElementById("a_senha").value;
@@ -709,7 +712,78 @@ function login(){return ONLINE()?loginOn():loginLocal()}
 function register(){return ONLINE()?registerOn():registerLocal()}
 function resetSenha(){if(ONLINE())return alert("A recuperação de senha por e-mail será ativada em breve. Por enquanto, fale com o suporte do CabEntrega.");return resetSenhaLocal()}
 
+
+/* ===== LOJAS E CARDÁPIOS ONLINE (Supabase) ===== */
+const isUuid=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x||"");
+function limparDemo(){
+  db.users=db.users.filter(u=>isUuid(u.id));
+  db.menu=db.menu.filter(i=>isUuid(i.id)&&isUuid(i.mid));
+  db.orders=db.orders.filter(o=>isUuid(o.mid)&&isUuid(o.cid));
+  save()}
+const menuLocal=m=>({id:m.id,mid:m.mid,nome:m.nome,desc:m.descr||"",preco:Number(m.preco),foto:m.foto||"",cat:m.cat||"Cardápio",adds:Array.isArray(m.adds)?m.adds:[]});
+let lastSync=0;
+async function syncLojas(){
+  if(!ONLINE())return;
+  lastSync=Date.now();
+  try{
+    const t=await sbTok().catch(()=>null),h=sbH(t);
+    const [rp,rm]=await Promise.all([
+      fetch(CFG.SUPABASE_URL+"/rest/v1/profiles?role=eq.comercio&select=*",{headers:h}),
+      fetch(CFG.SUPABASE_URL+"/rest/v1/menu?select=*&order=nome",{headers:h})]);
+    if(!rp.ok||!rm.ok)return;
+    const ps=await rp.json(),ms=await rm.json();
+    if(!Array.isArray(ps)||!Array.isArray(ms))return;
+    const c=cur(),adm=!!(c&&c.role=="admin"),meu=SBS?SBS.uid:null;
+    const vis=ps.filter(p=>p.verificado||p.id==meu||adm);
+    const antes=JSON.stringify([db.users,db.menu]);
+    const novos=vis.map(p=>{const o=db.users.find(x=>x.id==p.id),u=perfilLocal(p,o&&o.email);if(o&&o.notas)u.notas=o.notas;return u});
+    db.users=db.users.filter(u=>u.role!="comercio").concat(novos);
+    const ids=new Set(vis.map(p=>p.id));
+    db.menu=ms.filter(m=>ids.has(m.mid)).map(menuLocal);
+    if(JSON.stringify([db.users,db.menu])!==antes){save();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}
+  }catch(e){}}
+async function addItemOn(){
+  if(!SBS)return alert("Sessão expirada. Entre novamente.");
+  const nome=v("n"),desc=v("d"),p=parseFloat(v("p")),cat=v("ic")||"Cardápio",adds=parseAdds();
+  if(!nome||!p)return alert("Informe nome e preço.");
+  if(p<=0||p>=10000)return alert("Preço inválido (use um valor entre R$ 0,01 e R$ 9.999,99).");
+  if(nome.length>120||desc.length>300||cat.length>60||adds.length>20)return alert("Algum texto ficou grande demais. Encurte o nome, a descrição ou a categoria.");
+  img(document.getElementById("foto").files[0],async f=>{
+    try{
+      const d=await sbq("menu",{method:"POST",headers:{prefer:"return=representation"},body:JSON.stringify({mid:SBS.uid,nome,descr:desc||null,preco:p,cat,adds,foto:f||null})});
+      const m=d&&d[0];if(!m)throw new Error("o servidor não confirmou o item");
+      db.menu.push(menuLocal(m));save();render()
+    }catch(e){alert("Não foi possível salvar o item: "+e.message)}})}
+async function delItemOn(id){
+  if(!isUuid(id)){db.menu=db.menu.filter(i=>i.id!=id);save();return render()}
+  try{await sbq("menu?id=eq."+id,{method:"DELETE"});db.menu=db.menu.filter(i=>i.id!=id);save();render()}
+  catch(e){alert("Não foi possível remover o item: "+e.message)}}
+async function saveLojaOn(){
+  const u=cur();if(!u||!SBS||u.id!=SBS.uid)return alert("Sessão expirada. Entre novamente.");
+  const cat=v("lc"),abre=+v("lo"),fecha=+v("lf"),minimo=parseFloat(v("lm"))||0,pausa=document.getElementById("lp").checked;
+  if(!CATS.includes(cat))return alert("Escolha uma categoria válida.");
+  if(!(abre>=0&&abre<=24&&fecha>=0&&fecha<=24))return alert("Horário inválido (use horas de 0 a 24).");
+  if(minimo<0||minimo>=10000)return alert("Pedido mínimo inválido.");
+  const emoji=EMO[cat]||"🏪";
+  try{const d=await sbq("profiles?id=eq."+SBS.uid,{method:"PATCH",headers:{prefer:"return=representation"},body:JSON.stringify({cat,emoji,abre,fecha,minimo,pausa})});
+    if(!d||!d.length)throw new Error("o servidor não confirmou a alteração");
+    Object.assign(u,{cat,emoji,abre,fecha,minimo,pausa});save();render()}
+  catch(e){alert("Não foi possível salvar: "+e.message)}}
+async function toggOn(id){
+  const u=U(id);if(!u)return;const n=!u.pausa;
+  try{const d=await sbq("profiles?id=eq."+id,{method:"PATCH",headers:{prefer:"return=representation"},body:JSON.stringify({pausa:n})});
+    if(!d||!d.length)throw new Error("sem permissão ou loja não encontrada");
+    u.pausa=n;save();render()}
+  catch(e){alert("Não foi possível alterar: "+e.message)}}
+function addItem(){return ONLINE()?addItemOn():addItemLocal()}
+function delItem(id){return ONLINE()?delItemOn(id):delItemLocal(id)}
+function saveLoja(){return ONLINE()?saveLojaOn():saveLojaLocal()}
+function togg(id){return ONLINE()?toggOn(id):toggLocal(id)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ONLINE()&&Date.now()-lastSync>60000)syncLojas()});
+
 load();
 if(ONLINE()&&me&&!SBS){me=null;try{localStorage.removeItem("ec_me")}catch(e){}}
+if(ONLINE())limparDemo();
 render();
+syncLojas();
 setInterval(()=>{try{const n=localStorage.getItem("ec_db");if(n&&n!==JSON.stringify(db)){db=JSON.parse(n);fixB();if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()}chk()}catch(e){}},4000);
