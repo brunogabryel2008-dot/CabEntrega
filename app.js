@@ -46,7 +46,7 @@ function steps(o){const k=["novo","preparando","pronto","caminho","entregue"],i=
 function lista(){const u=cur(),q=busca.toLowerCase();return db.users.filter(x=>x.role=="comercio"&&(catSel=="Tudo"||x.cat==catSel)&&(!q||(x.nome+" "+db.menu.filter(i=>i.mid==x.id).map(i=>i.nome).join(" ")).toLowerCase().includes(q))).sort((a,b)=>favs.includes(b.id)-favs.includes(a.id)).map(m=>{const d=km(m,u),fr=fretes(0,d,u);
 return`<div class="card shop" onclick="openMenu('${m.id}')"><div class="row"><span class="em">${m.emoji}</span><button class="fav" onclick="event.stopPropagation();fav('${m.id}')">${favs.includes(m.id)?"♥":"♡"}</button></div><h3>${esc(m.nome)}</h3><p class="mut">⭐ ${nota(m)} · ${m.cat} · ${Math.round(15+d*4)}–${Math.round(25+d*4)} min · ${d.toFixed(1)} km</p><span class="tag">${!isOpen(m)?"🔒 Fechada · "+hor(m):fr.frete?"Entrega "+R(fr.frete):"🚚 Frete grátis"}</span></div>`}).join("")||'<p class="mut">Nada encontrado.</p>'}
 function home(u){return`<div class="hero"><b>📍 ${esc(u.rua)} – ${u.bairro}</b><h2>O que você vai pedir hoje?</h2><div class="sbar"><img class="hero-bru" src="bruninho-celular-busto.webp" alt="" width="128" height="128"><input placeholder="🔍 Busque uma loja ou um prato" value="${esc(busca)}" oninput="busca=this.value;document.getElementById('lista').innerHTML=lista()" style="margin-bottom:0"></div></div>
-<div class="promos"><div class="promo" style="background:#e8590c">🚚 Frete grátis<small>no seu 1º pedido</small></div><div class="promo" style="background:#7048e8">🎟️ CABECEIRAS10<small>10% off nos produtos (cupom no carrinho)</small></div></div>
+<div class="promos"><div class="promo" style="background:#e8590c">🚚 Frete grátis<small>no seu 1º pedido</small></div>${promosCupons()}</div>
 <div class="cats">${["Tudo","Pizza","Lanches","Bebidas","Mercado"].map(c=>`<button class="${catSel==c?"on":"sec"}" onclick="catSel='${c}';render()">${c}</button>`).join("")}</div><div class="grid" id="lista">${lista()}</div>`}
 
 
@@ -356,8 +356,8 @@ function aceitar(id){const o=db.orders.find(o=>o.id==id);o.eid=me;o.status="cami
 function lojaView(u){return`${localCard(u)}<div class="card"><h3>Minha loja</h3><label>Categoria</label><select id="lc">${CATS.map(c=>`<option ${u.cat==c?"selected":""}>${c}</option>`).join("")}</select><div class="row"><div style="flex:1"><label>Abre às (h)</label><input id="lo" type="number" min="0" max="23" value="${u.abre??0}"></div><div style="flex:1"><label>Fecha às (h; 24 = meia-noite)</label><input id="lf" type="number" min="1" max="24" value="${u.fecha??24}"></div></div><label>Pedido mínimo (R$)</label><input id="lm" type="number" min="0" step="1" value="${u.minimo||0}"><label><input type="checkbox" id="lp" ${u.pausa?"checked":""} style="width:auto"> Pausar loja (não receber pedidos)</label><br><br><button onclick="saveLoja()">Salvar</button> <span class="tag">${isOpen(u)?"🟢 Aberta agora":"🔒 Fechada"}</span></div>`}
 function saveLojaLocal(){const u=cur();u.cat=v("lc");u.emoji=EMO[u.cat]||"🏪";u.abre=+v("lo");u.fecha=+v("lf");u.minimo=parseFloat(v("lm"))||0;u.pausa=document.getElementById("lp").checked;save();render()}
 function toggLocal(id){U(id).pausa=!U(id).pausa;save();render()}
-function cupomAct(i){db.cupons[i].ativo=!db.cupons[i].ativo;save();render()}
-function addCupom(){const c=v("cc").toUpperCase();if(!c||db.cupons.some(x=>x.cod==c))return alert("Informe um código novo.");db.cupons.push({cod:c,tipo:v("ct"),val:parseFloat(v("cv"))||0,ativo:true});save();render()}
+function cupomActLocal(i){db.cupons[i].ativo=!db.cupons[i].ativo;save();render()}
+function addCupomLocal(){const c=v("cc").toUpperCase();if(!c||db.cupons.some(x=>x.cod==c))return alert("Informe um código novo.");db.cupons.push({cod:c,tipo:v("ct"),val:parseFloat(v("cv"))||0,ativo:true});save();render()}
 function admin(u){const T=(h,rows)=>`<div class="card wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows}</table></div>`;
 return tabs([["visao","📊 Visão geral"],["pedidos","📦 Pedidos"],["lojas","🏪 Lojas"],["reembolsos","↩️ Reembolsos"+(db.orders.some(o=>o.refund&&(o.refund.status=="pedido"||o.refund.status=="aprovado"))?" 🔴":"")],["repasses","💸 Repasses"],["enderecos","📍 Endereços"],["cupons","🎟️ Cupons"]])+({
 visao:()=>{const e=db.orders.filter(o=>o.status=="entregue"&&!isRef(o)),gmv=e.reduce((s,o)=>s+tot(o),0),com=e.reduce((s,o)=>s+TAXA.comissao,0),sb=e.reduce((s,o)=>s+(o.taxa-(o.frete??o.taxa))+(o.desc||0),0);
@@ -367,7 +367,7 @@ lojas:()=>T(["Loja","Categoria","Nota","Horário","Status",""],db.users.filter(x
 reembolsos:()=>T(["Data","Pedido","Loja","Cliente","Valor","Forma","Motivo","Status",""],db.orders.filter(o=>o.refund).sort((a,b)=>b.refund.t-a.refund.t).map(o=>`<tr><td>${new Date(o.refund.t).toLocaleString("pt-BR")}</td><td>${o.id.slice(0,4)}</td><td>${esc(U(o.mid).nome)}</td><td>${esc(U(o.cid).nome)}</td><td>${R(o.refund.valor)}</td><td>${esc(o.refund.forma)}</td><td>${esc(o.refund.motivo)}${o.refund.resp?" · "+esc(o.refund.resp):""}</td><td>${RST[o.refund.status]}</td><td>${o.refund.status=="pedido"?`<button class="ok" onclick="refDecide('${o.id}',true,'admin')">Aprovar</button> <button class="sec" onclick="refDecide('${o.id}',false,'admin')">Recusar</button>`:o.refund.status=="aprovado"?`<button class="ok" onclick="refPagar('${o.id}')">Efetuar reembolso</button>`:""}</td></tr>`).join("")||"<tr><td colspan=9>Nenhum reembolso.</td></tr>"),
 repasses:()=>{const r=[];db.users.forEach(x=>(x.saques||[]).forEach(s=>r.push({...s,n:x.nome,r:x.role})));r.sort((a,b)=>b.t-a.t);return T(["Data","Quem","Perfil","Pix","Valor"],r.map(s=>`<tr><td>${new Date(s.t).toLocaleString("pt-BR")}</td><td>${esc(s.n)}</td><td>${s.r}</td><td>${esc(s.pix)}</td><td>${R(s.v)}</td></tr>`).join("")||"<tr><td colspan=5>Nenhum repasse solicitado.</td></tr>")},
 enderecos:geoAdminView,
-cupons:()=>`<div class="card"><h3>Novo cupom</h3><input id="cc" placeholder="CÓDIGO"><select id="ct"><option value="pct">% de desconto nos produtos</option><option value="frete">Frete grátis</option></select><input id="cv" type="number" placeholder="Valor (%)"><button onclick="addCupom()">Criar</button></div>`+T(["Código","Tipo","Valor","Status",""],db.cupons.map((c,i)=>`<tr><td>${esc(c.cod)}</td><td>${c.tipo=="pct"?"% off":"Frete grátis"}</td><td>${c.tipo=="pct"?c.val+"%":"—"}</td><td>${c.ativo?"Ativo":"Inativo"}</td><td><button class="sec" onclick="cupomAct(${i})">${c.ativo?"Desativar":"Ativar"}</button> <button class="sec" onclick="db.cupons.splice(${i},1);save();render()">Remover</button></td></tr>`).join(""))}[tab]||(()=>""))()}
+cupons:()=>`<div class="card"><h3>Novo cupom</h3><input id="cc" placeholder="CÓDIGO"><select id="ct"><option value="pct">% de desconto nos produtos</option><option value="frete">Frete grátis</option></select><input id="cv" type="number" placeholder="Valor (%)"><button onclick="addCupom()">Criar</button></div>`+T(["Código","Tipo","Valor","Status",""],db.cupons.map((c,i)=>`<tr><td>${esc(c.cod)}</td><td>${c.tipo=="pct"?"% off":"Frete grátis"}</td><td>${c.tipo=="pct"?c.val+"%":"—"}</td><td>${c.ativo?"Ativo":"Inativo"}</td><td><button class="sec" onclick="cupomAct(${i})">${c.ativo?"Desativar":"Ativar"}</button> <button class="sec" onclick="cupomDel(${i})">Remover</button></td></tr>`).join(""))}[tab]||(()=>""))()}
 
 /* BOT – Bruninho (assistente do CabEntrega) */
 const BRU="bruninho-mochila-busto.webp";
@@ -719,12 +719,14 @@ function limparDemo(){
   db.users=db.users.filter(u=>isUuid(u.id));
   db.menu=db.menu.filter(i=>isUuid(i.id)&&isUuid(i.mid));
   db.orders=db.orders.filter(o=>isUuid(o.mid)&&isUuid(o.cid));
+  db.cupons=[];
   save()}
 const menuLocal=m=>({id:m.id,mid:m.mid,nome:m.nome,desc:m.descr||"",preco:Number(m.preco),foto:m.foto||"",cat:m.cat||"Cardápio",adds:Array.isArray(m.adds)?m.adds:[]});
 let lastSync=0;
 async function syncLojas(){
   if(!ONLINE())return;
   lastSync=Date.now();
+  syncCupons();
   try{
     const t=await sbTok().catch(()=>null),h=sbH(t);
     const [rp,rm]=await Promise.all([
@@ -779,7 +781,46 @@ function addItem(){return ONLINE()?addItemOn():addItemLocal()}
 function delItem(id){return ONLINE()?delItemOn(id):delItemLocal(id)}
 function saveLoja(){return ONLINE()?saveLojaOn():saveLojaLocal()}
 function togg(id){return ONLINE()?toggOn(id):toggLocal(id)}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ONLINE()&&Date.now()-lastSync>60000)syncLojas()});
+/* ===== CUPONS ONLINE ===== */
+const PROMO_CORES=["#7048e8","#0ca678","#1c7ed6","#d6336c","#f08c00"];
+function promosCupons(){return(db.cupons||[]).filter(c=>c.ativo).map((c,i)=>`<div class="promo" style="background:${PROMO_CORES[i%PROMO_CORES.length]}">🎟️ ${esc(c.cod)}<small>${c.tipo=="pct"?Number(c.val)+"% off nos produtos":"Frete grátis"} (cupom no carrinho)</small></div>`).join("")}
+async function syncCupons(){
+  if(!ONLINE())return;
+  try{
+    const t=await sbTok().catch(()=>null),c=cur(),adm=!!(c&&c.role=="admin"&&t);
+    const r=await fetch(CFG.SUPABASE_URL+"/rest/v1/"+(adm?"cupons?select=*&order=cod":"cupons_publicos?select=*&order=cod"),{headers:sbH(t)});
+    if(!r.ok)return;
+    const rows=await r.json();if(!Array.isArray(rows))return;
+    const antes=JSON.stringify(db.cupons);
+    db.cupons=rows.map(x=>({cod:x.cod,tipo:x.tipo,val:Number(x.val),ativo:adm?!!x.ativo:true}));
+    if(JSON.stringify(db.cupons)!==antes){save();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}
+  }catch(e){}}
+async function addCupomOn(){
+  if(!SBS)return alert("Sessão expirada. Entre novamente.");
+  const cod=v("cc").toUpperCase().replace(/\s+/g,""),tipo=v("ct"),val=tipo=="frete"?0:parseFloat(v("cv"));
+  if(!/^[A-Z0-9_-]{3,20}$/.test(cod))return alert("O código deve ter de 3 a 20 letras, números, hífen ou sublinhado (sem espaços ou acentos).");
+  if(tipo=="pct"&&!(val>0&&val<=100))return alert("Informe o desconto em % (de 1 a 100).");
+  if(db.cupons.some(x=>x.cod==cod))return alert("Já existe um cupom com esse código.");
+  try{const d=await sbq("cupons",{method:"POST",headers:{prefer:"return=representation"},body:JSON.stringify({cod,tipo,val,ativo:true})});
+    if(!d||!d.length)throw new Error("o servidor não confirmou");
+    db.cupons.push({cod,tipo,val,ativo:true});save();render()}
+  catch(e){alert("Não foi possível criar o cupom: "+e.message)}}
+async function cupomActOn(i){
+  const c=db.cupons[i];if(!c)return;const n=!c.ativo;
+  try{const d=await sbq("cupons?cod=eq."+encodeURIComponent(c.cod),{method:"PATCH",headers:{prefer:"return=representation"},body:JSON.stringify({ativo:n})});
+    if(!d||!d.length)throw new Error("sem permissão ou cupom não encontrado");
+    c.ativo=n;save();render()}
+  catch(e){alert("Não foi possível alterar o cupom: "+e.message)}}
+async function cupomDelOn(i){
+  const c=db.cupons[i];if(!c)return;
+  try{await sbq("cupons?cod=eq."+encodeURIComponent(c.cod),{method:"DELETE"});db.cupons.splice(i,1);save();render()}
+  catch(e){alert("Não foi possível remover o cupom: "+e.message)}}
+function cupomDelLocal(i){db.cupons.splice(i,1);save();render()}
+function addCupom(){return ONLINE()?addCupomOn():addCupomLocal()}
+function cupomAct(i){return ONLINE()?cupomActOn(i):cupomActLocal(i)}
+function cupomDel(i){return ONLINE()?cupomDelOn(i):cupomDelLocal(i)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ONLINE()){if(Date.now()-lastSync>60000)syncLojas();else syncCupons()}});
+setInterval(()=>{if(!document.hidden&&ONLINE())syncCupons()},60000);
 
 load();
 if(ONLINE()&&me&&!SBS){me=null;try{localStorage.removeItem("ec_me")}catch(e){}}
